@@ -19,23 +19,67 @@ def make_dirs():
 
 def create_background():
     width, height = 1280, 720
+    # Warm wood base color (BGR: 107, 154, 195)
     bg = np.zeros((height, width, 3), dtype=np.uint8)
-    for y in range(height):
-        # Dark purple to dark blue/grey gradient
-        t = y / height
-        b = int(45 * (1 - t) + 15 * t)
-        g = int(12 * (1 - t) + 20 * t)
-        r = int(35 * (1 - t) + 55 * t)
-        bg[y, :] = (b, g, r)
-        
-    # Draw subtle background glow & rings
-    cv2.circle(bg, (width // 2, height // 2), 320, (65, 32, 75), 2, cv2.LINE_AA)
-    cv2.circle(bg, (width // 2, height // 2), 160, (85, 42, 95), 1, cv2.LINE_AA)
-    cv2.circle(bg, (width // 2, height // 2), 480, (45, 22, 55), 3, cv2.LINE_AA)
+    bg[:] = (107, 154, 195)
     
+    # 1. Add wood grain (horizontal organic lines)
+    import random
+    random.seed(42) # Seed to keep it deterministic
+    
+    # Draw horizontal wood planks (slats)
+    slat_w = 213 # 6 slats across 1280px
+    for i in range(1, 6):
+        x = i * slat_w
+        # Slat shadow line
+        cv2.line(bg, (x, 0), (x, height), (75, 110, 150), 3, cv2.LINE_AA)
+        # Slat highlight line
+        cv2.line(bg, (x+2, 0), (x+2, height), (135, 185, 225), 1, cv2.LINE_AA)
+        
+    # Draw organic wood grain lines
+    for _ in range(160):
+        y = random.randint(0, height)
+        h_grain = random.randint(1, 3)
+        color = (random.randint(85, 95), random.randint(125, 135), random.randint(165, 175))
+        # Draw curved/wavy grain lines using sine waves
+        pts = []
+        for x in range(0, width + 100, 100):
+            wave_y = y + int(12 * math.sin(x * 0.005 + y))
+            pts.append([x, wave_y])
+        pts = np.array(pts, dtype=np.int32)
+        cv2.polylines(bg, [pts], False, color, h_grain, cv2.LINE_AA)
+        
+    # Add a few wood knots
+    for _ in range(4):
+        kx = random.randint(100, width - 100)
+        ky = random.randint(100, height - 100)
+        for r in range(10, 50, 8):
+            cv2.ellipse(bg, (kx, ky), (r, r // 2), 15, 0, 360, (80, 120, 160), 1, cv2.LINE_AA)
+            
+    # 2. Draw oriental waves in the center/background (using stylized circles/arcs)
+    wave_color = (85, 130, 170)
+    for cx, cy in [(200, 550), (450, 600), (700, 580), (950, 620), (1200, 560)]:
+        for r in range(80, 240, 25):
+            cv2.circle(bg, (cx, cy), r, wave_color, 2, cv2.LINE_AA)
+            
+    # 3. Add sword slash marks (greyish dark lines)
+    slashes = [
+        ((150, 100), (450, 400)),
+        ((1100, 200), (850, 500)),
+        ((300, 550), (600, 250)),
+        ((800, 100), (1050, 350))
+    ]
+    for p1, p2 in slashes:
+        # Dark slash cut
+        cv2.line(bg, p1, p2, (60, 90, 120), 2, cv2.LINE_AA)
+        # Sidelight on the cut to make it look carved/engraved into wood
+        p1_light = (p1[0] + 1, p1[1] + 1)
+        p2_light = (p2[0] + 1, p2[1] + 1)
+        cv2.line(bg, p1_light, p2_light, (125, 175, 215), 1, cv2.LINE_AA)
+        
     path = "game_assets/background/background_plain.png"
     cv2.imwrite(path, bg)
-    print(f"Generated background: {path}")
+    print(f"Generated classic wood background: {path}")
 
 def create_apple():
     img = np.zeros((80, 80, 4), dtype=np.uint8)
@@ -141,6 +185,102 @@ def create_bomb():
     cv2.imwrite(path, img)
     print(f"Generated bomb: {path}")
 
+def create_apple_green():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    cv2.circle(img, (34, 44), 19, (55, 195, 80, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (46, 44), 19, (55, 195, 80, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 52), 17, (55, 195, 80, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (28, 36), 6, (140, 235, 160, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (28, 36), 2, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    pts = np.array([[40, 28], [39, 22], [36, 16]], dtype=np.int32)
+    cv2.polylines(img, [pts], False, (20, 45, 80, 255), 3, cv2.LINE_AA)
+    cv2.ellipse(img, (44, 18), (7, 4), -30, 0, 360, (40, 180, 40, 255), -1, cv2.LINE_AA)
+    path = "game_assets/fruits/apple_green.png"
+    cv2.imwrite(path, img)
+    print(f"Generated green apple: {path}")
+
+def create_pineapple():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    cv2.ellipse(img, (40, 20), (5, 14), 0, 0, 360, (40, 155, 45, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(img, (32, 23), (4, 12), -25, 0, 360, (35, 135, 40, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(img, (48, 23), (4, 12), 25, 0, 360, (35, 135, 40, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(img, (40, 49), (21, 26), 0, 0, 360, (35, 175, 240, 255), -1, cv2.LINE_AA)
+    
+    import random
+    random.seed(123)
+    for offset in range(-15, 20, 8):
+        cv2.line(img, (20, 40 + offset), (60, 58 + offset), (20, 115, 185, 200), 2, cv2.LINE_AA)
+        cv2.line(img, (60, 40 + offset), (20, 58 + offset), (20, 115, 185, 200), 2, cv2.LINE_AA)
+        
+    mask = np.zeros((80, 80), dtype=np.uint8)
+    cv2.ellipse(mask, (40, 49), (21, 26), 0, 0, 360, 255, -1)
+    for y in range(80):
+        for x in range(80):
+            if mask[y, x] == 0 and y > 30:
+                img[y, x, 3] = 0
+                
+    path = "game_assets/fruits/pineapple.png"
+    cv2.imwrite(path, img)
+    print(f"Generated pineapple: {path}")
+
+def create_strawberry():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    pts = np.array([[40, 68], [22, 42], [23, 28], [40, 34], [57, 28], [58, 42]], dtype=np.int32)
+    cv2.fillPoly(img, [pts], (45, 45, 235, 255), cv2.LINE_AA)
+    
+    seeds = [(32, 40), (48, 40), (40, 44), (35, 48), (45, 48), (40, 54), (43, 60), (37, 60)]
+    for sx, sy in seeds:
+        cv2.circle(img, (sx, sy), 1, (115, 245, 255, 255), -1, cv2.LINE_AA)
+        
+    cv2.ellipse(img, (40, 28), (8, 4), 0, 0, 360, (40, 160, 45, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(img, (33, 29), (6, 3), -20, 0, 360, (40, 160, 45, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(img, (47, 29), (6, 3), 20, 0, 360, (40, 160, 45, 255), -1, cv2.LINE_AA)
+    
+    path = "game_assets/fruits/strawberry.png"
+    cv2.imwrite(path, img)
+    print(f"Generated strawberry: {path}")
+
+def create_coconut():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    cv2.circle(img, (40, 40), 24, (35, 65, 95, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 40), 18, (245, 250, 255, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 40), 12, (200, 215, 225, 255), -1, cv2.LINE_AA)
+    
+    path = "game_assets/fruits/coconut.png"
+    cv2.imwrite(path, img)
+    print(f"Generated coconut: {path}")
+
+def create_kiwi():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    cv2.circle(img, (40, 40), 24, (45, 80, 115, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 40), 20, (65, 195, 120, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 40), 6, (200, 245, 210, 255), -1, cv2.LINE_AA)
+    
+    for angle in range(0, 360, 30):
+        rad = math.radians(angle)
+        sx = int(40 + 11 * math.cos(rad))
+        sy = int(40 + 11 * math.sin(rad))
+        cv2.circle(img, (sx, sy), 1, (20, 20, 20, 255), -1, cv2.LINE_AA)
+        
+    path = "game_assets/fruits/kiwi.png"
+    cv2.imwrite(path, img)
+    print(f"Generated kiwi: {path}")
+
+def create_lemon():
+    img = np.zeros((80, 80, 4), dtype=np.uint8)
+    cv2.circle(img, (40, 40), 24, (35, 220, 245, 255), -1, cv2.LINE_AA)
+    cv2.circle(img, (40, 40), 20, (95, 240, 255, 255), -1, cv2.LINE_AA)
+    for angle in range(0, 360, 45):
+        rad = math.radians(angle)
+        x2 = int(40 + 20 * math.cos(rad))
+        y2 = int(40 + 20 * math.sin(rad))
+        cv2.line(img, (40, 40), (x2, y2), (255, 255, 255, 200), 1, cv2.LINE_AA)
+    cv2.circle(img, (28, 28), 3, (255, 255, 255, 180), -1, cv2.LINE_AA)
+    
+    path = "game_assets/fruits/lemon.png"
+    cv2.imwrite(path, img)
+    print(f"Generated lemon: {path}")
+
 def generate_audio_assets():
     def write_wav(filepath, sample_rate, data_generator, num_samples):
         with wave.open(filepath, 'w') as wav_file:
@@ -198,6 +338,12 @@ if __name__ == "__main__":
     create_banana()
     create_orange()
     create_watermelon()
+    create_apple_green()
+    create_pineapple()
+    create_strawberry()
+    create_coconut()
+    create_kiwi()
+    create_lemon()
     create_bomb()
     generate_audio_assets()
     print("All assets generated successfully!")
