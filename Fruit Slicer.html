@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Fruit Slicer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Load MediaPipe Hands UMD scripts locally -->
+<script src="libs/mediapipe/camera_utils.js" crossorigin="anonymous"></script>
+<script src="libs/mediapipe/hands.js" crossorigin="anonymous"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --gold-a:#fff4c2;--gold-b:#ffd54a;--gold-c:#f6a11e;--gold-d:#e07d0a;
+  --cream:#fff3dd;--ui-s:clamp(13px,1.5vmin,20px);
+  --glass-bg:rgba(12,6,2,.7);
+  --glass-border:rgba(255,210,130,.2);
+  --glass-shadow:0 8px 32px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,220,160,.14);
+  --panel-r:18px;
+}
+html,body{height:100%;overflow:hidden;background:#0d0602;font-family:'Fredoka',system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+a{color:var(--gold-c)}a:hover{color:var(--gold-b)}
+#game{position:fixed;inset:0;touch-action:none}
+#game.playing{cursor:none}
+#stage{position:absolute;inset:0;display:block}
+#ambient{position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(ellipse 60% 30% at 15% 88%,rgba(255,90,20,.07) 0%,transparent 70%),
+             radial-gradient(ellipse 55% 28% at 85% 90%,rgba(255,170,30,.06) 0%,transparent 70%)}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:radial-gradient(130% 110% at 50% 42%,transparent 36%,rgba(8,4,1,.45) 100%)}
+#flash{position:absolute;inset:0;pointer-events:none;z-index:6;background:rgba(255,60,30,0);opacity:0}
+#flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:1;background:rgba(255,70,40,.9)}100%{opacity:0;background:rgba(255,70,40,0)}}
+@keyframes shake{0%,100%{transform:translate(0,0)}20%{transform:translate(-9px,5px)}40%{transform:translate(8px,-6px)}60%{transform:translate(-6px,-4px)}80%{transform:translate(5px,6px)}}
+#game.shake #stage{animation:shake .5s}
+
+/* gold text */
+.gold{background:linear-gradient(180deg,#fff6cf 0%,#ffe27a 34%,#ffca3a 64%,#f5981a 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 10px rgba(200,110,0,.45))}
+.num{font-family:'Titan One',cursive}
+
+/* HUD */
+#hud{position:absolute;inset:0;z-index:5;pointer-events:none}
+#hud button,#hud .pill{pointer-events:auto}
+
+/* ---- Score Panel top-left ---- */
+.score-panel{
+  position:absolute;top:clamp(12px,2vmin,28px);left:clamp(12px,2vmin,28px);
+  background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:var(--panel-r);
+  box-shadow:var(--glass-shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:clamp(10px,1.6vmin,20px) clamp(14px,2.2vmin,28px);
+  display:flex;flex-direction:column;gap:5px;pointer-events:none;
+  min-width:clamp(140px,20vmin,240px);
+}
+.panel-label{font-size:clamp(9px,1.1vmin,13px);font-weight:700;letter-spacing:.15em;
+  color:#a07840;text-transform:uppercase}
+.score-row{display:flex;align-items:center;gap:clamp(8px,1.2vmin,16px)}
+.score-icon{width:clamp(30px,4.8vmin,50px);height:auto;
+  filter:drop-shadow(0 3px 8px rgba(0,0,0,.7)) drop-shadow(0 0 14px rgba(255,170,40,.4));flex-shrink:0}
+.score-num{font-family:'Titan One',sans-serif;font-size:clamp(36px,5.5vmin,62px);
+  background:linear-gradient(180deg,#fff6cf 0%,#ffe27a 30%,#ffca3a 64%,#f59a1a 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  line-height:1;filter:drop-shadow(0 3px 8px rgba(0,0,0,.8))}
+.best-row{display:flex;align-items:center;gap:7px;
+  padding-top:6px;border-top:1px solid rgba(255,190,100,.1);margin-top:2px}
+.best-label{font-size:clamp(11px,1.3vmin,15px);font-weight:600;color:#8a6438}
+.best-num{font-family:'Titan One',sans-serif;font-size:clamp(12px,1.5vmin,17px);color:#c89042}
+
+/* ---- Lives Panel top-right ---- */
+.lives-panel{
+  position:absolute;top:clamp(12px,2vmin,28px);right:clamp(12px,2vmin,28px);
+  background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:var(--panel-r);
+  box-shadow:var(--glass-shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:clamp(9px,1.4vmin,18px) clamp(14px,2.2vmin,28px);
+  display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none;
+}
+.lives-hearts{display:flex;gap:clamp(5px,.9vmin,11px);align-items:center}
+.life-heart{font-size:clamp(22px,3.4vmin,38px);line-height:1;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .3s,filter .3s;
+  filter:drop-shadow(0 2px 7px rgba(255,60,60,.65))}
+.life-heart.lost{opacity:.16;filter:grayscale(1) drop-shadow(0 1px 3px rgba(0,0,0,.5));transform:scale(.72)}
+@keyframes heart-pop{
+  0%{transform:scale(1.75);filter:drop-shadow(0 0 14px rgba(255,40,40,1))}
+  65%{transform:scale(.82)}
+  100%{transform:scale(.72);filter:grayscale(1) drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+}
+.life-heart.losing{animation:heart-pop .44s cubic-bezier(.34,1.56,.64,1) forwards}
+
+/* ---- Controls (top-right, below lives) ---- */
+.controls-panel{
+  position:absolute;
+  top:calc(clamp(12px,2vmin,28px) + clamp(66px,10.5vmin,115px));
+  right:clamp(12px,2vmin,28px);
+  display:flex;flex-direction:column;gap:clamp(6px,1vmin,12px);align-items:flex-end;
+}
+.ctrl-row{display:flex;gap:clamp(6px,.8vmin,10px);align-items:center}
+.pill{display:flex;align-items:center;gap:.5em;font-family:'Fredoka';font-weight:600;color:var(--cream);
+  font-size:calc(var(--ui-s)*1.05);padding:calc(var(--ui-s)*.5) calc(var(--ui-s)*1.1);
+  border-radius:999px;cursor:pointer;
+  background:linear-gradient(180deg,rgba(50,100,65,.9),rgba(20,54,32,.95));
+  border:1.5px solid rgba(140,230,165,.32);
+  box-shadow:0 5px 18px rgba(0,0,0,.52),inset 0 0 14px rgba(80,220,120,.2),inset 0 1px 0 rgba(255,255,255,.16);
+  transition:transform .12s,box-shadow .12s}
+.pill:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(0,0,0,.62),inset 0 0 18px rgba(80,220,120,.36)}
+.pill:active{transform:translateY(1px)}
+.pause-glyph{display:flex;gap:2px}
+.pause-glyph i{width:calc(var(--ui-s)*.28);height:calc(var(--ui-s)*.95);background:currentColor;border-radius:1px}
+.icon-btn{width:calc(var(--ui-s)*2.6);height:calc(var(--ui-s)*2.6);border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;
+  background:linear-gradient(180deg,rgba(55,62,72,.9),rgba(26,30,36,.95));
+  border:1.5px solid rgba(200,210,225,.26);
+  box-shadow:0 4px 14px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.15);
+  color:#d0d8e4;transition:transform .12s,box-shadow .12s}
+.icon-btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.58)}
+.icon-btn svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn svg .fill{fill:currentColor;stroke:none}
+.icon-btn .slash{opacity:0}
+.icon-btn.muted{color:#636c78}.icon-btn.muted .wave{opacity:0}.icon-btn.muted .slash{opacity:1}
+
+/* ---- Multiplier Panel bottom-left ---- */
+.mult-panel{
+  position:absolute;bottom:clamp(72px,11vmin,132px);left:clamp(12px,2vmin,28px);
+  background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:var(--panel-r);
+  box-shadow:var(--glass-shadow);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:clamp(10px,1.5vmin,18px) clamp(14px,2.2vmin,26px);
+  width:clamp(160px,22vmin,268px);pointer-events:none;
+}
+.mult-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.mult-lbl{font-size:clamp(9px,1.1vmin,13px);font-weight:700;letter-spacing:.15em;color:#a07840;text-transform:uppercase}
+.mult-val{font-family:'Titan One';font-size:clamp(16px,2.2vmin,26px);
+  background:linear-gradient(180deg,#a4ff7a,#52e028);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 8px rgba(100,255,80,.55));
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+@keyframes mult-bump{0%{transform:scale(1)}50%{transform:scale(1.55)}100%{transform:scale(1)}}
+.mult-val.bump{animation:mult-bump .32s cubic-bezier(.34,1.56,.64,1)}
+.mult-bar-bg{height:clamp(8px,1.2vmin,14px);border-radius:999px;background:rgba(0,0,0,.58);overflow:hidden;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.72)}
+.mult-fill{height:100%;width:0;border-radius:999px;transition:width .22s cubic-bezier(.4,0,.2,1);
+  background:linear-gradient(90deg,#30c820,#72f04c,#aaff88);
+  box-shadow:0 0 14px rgba(80,255,60,.9),inset 0 1px 0 rgba(255,255,255,.4)}
+
+/* ---- FPS ---- */
+.fps{position:absolute;bottom:clamp(12px,2vmin,28px);right:clamp(12px,2vmin,28px);z-index:5;
+  background:var(--glass-bg);border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  backdrop-filter:blur(8px);padding:clamp(4px,.7vmin,9px) clamp(10px,1.5vmin,18px);
+  display:flex;flex-direction:column;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.fps-lbl{font-size:clamp(8px,1vmin,12px);font-weight:700;letter-spacing:.16em;color:#626a74;text-transform:uppercase}
+.fps-val{font-family:'Titan One';font-size:clamp(18px,2.4vmin,28px);color:#b8c4d0;line-height:1}
+
+/* ---- Camera preview ---- */
+#cam{position:absolute;left:clamp(12px,2vmin,28px);bottom:clamp(12px,2vmin,28px);z-index:5;
+  width:clamp(110px,14vmin,180px);border-radius:16px;transform:scaleX(-1);display:none;
+  border:2px solid rgba(255,200,130,.32);box-shadow:0 8px 26px rgba(0,0,0,.65)}
+#cam.live{display:block}
+
+/* ---- Mode badge ---- */
+#mode-badge{position:absolute;bottom:clamp(12px,2vmin,28px);left:50%;transform:translateX(-50%);
+  background:var(--glass-bg);border:1px solid var(--glass-border);border-radius:999px;
+  backdrop-filter:blur(8px);padding:5px 16px;font-size:clamp(10px,1.2vmin,13px);
+  font-weight:600;color:#8a7050;letter-spacing:.06em;pointer-events:none;white-space:nowrap;z-index:5}
+#mode-badge span{color:var(--gold-c)}
+
+/* ---- Overlays ---- */
+.overlay{position:absolute;inset:0;z-index:10;display:grid;place-items:center;padding:24px;
+  background:radial-gradient(140% 120% at 50% 44%,rgba(22,10,4,.38),rgba(6,3,1,.82));
+  backdrop-filter:blur(3px)}
+.overlay.hidden{display:none}
+.card.small{width:min(80vw,340px)}
+.title{font-family:'Titan One';font-size:clamp(38px,7vmin,74px);line-height:.95;letter-spacing:.01em}
+.subtitle{margin-top:14px;color:#f0dcbd;font-size:clamp(14px,2vmin,19px);font-weight:500;text-wrap:pretty}
+.play-btn{margin-top:clamp(20px,3.5vmin,32px);font-family:'Titan One';font-size:clamp(20px,3vmin,30px);color:#0e3b16;
+  padding:.55em 1.5em;border-radius:999px;cursor:pointer;letter-spacing:.02em;
+  background:linear-gradient(180deg,#a6ff7a,#4ec22f 55%,#2f9e22);border:2px solid rgba(255,255,255,.5);
+  box-shadow:0 8px 22px rgba(30,120,20,.5),inset 0 2px 0 rgba(255,255,255,.6),inset 0 -5px 10px rgba(0,80,0,.35);
+  transition:transform .12s,box-shadow .12s}
+.play-btn:hover{transform:translateY(-2px)}
+.play-btn:active{transform:translateY(1px)}
+.hint{margin-top:16px;color:#d3bd9c;font-size:clamp(12px,1.7vmin,16px);font-weight:500}
+.ghost-btn{margin-top:18px;font-family:'Fredoka';font-weight:600;font-size:clamp(12px,1.7vmin,15px);color:#f0dcbd;
+  padding:.5em 1.2em;border-radius:999px;cursor:pointer;background:rgba(255,255,255,.06);
+  border:1.5px solid rgba(255,220,170,.4);transition:background .15s}
+.ghost-btn:hover{background:rgba(255,255,255,.14)}
+.final{margin-top:20px;display:flex;flex-direction:column;gap:2px}
+.final>div:first-child{font-weight:700;letter-spacing:.1em;color:#e7d4b4;font-size:clamp(13px,1.8vmin,16px)}
+.final .big{font-size:clamp(48px,9vmin,88px);line-height:1}
+.final-best{margin-top:10px;color:#d3bd9c;font-weight:600;font-size:clamp(13px,1.9vmin,17px)}
+.final-best span{color:#ffdf9a}
+
+/* toast */
+#fs-toast{position:fixed;left:50%;bottom:12%;transform:translate(-50%,20px);z-index:40;
+  background:rgba(20,12,6,.92);color:#f4e6cc;padding:12px 20px;border-radius:999px;font-weight:600;
+  font-size:clamp(13px,1.8vmin,16px);border:1px solid rgba(255,220,160,.35);box-shadow:0 8px 24px rgba(0,0,0,.5);
+  opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#fs-toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="stage"></canvas>
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+
+  <div id="hud">
+    <div class="classic-score-badge">
+      <div class="classic-score-container">
+        <img class="classic-score-icon" src="game_assets/fruits/fruit_04.png" alt="score-icon">
+        <span id="score" class="classic-score-num">0</span>
+      </div>
+      <div class="classic-best-container">BEST: <span id="best">0</span></div>
+    </div>
+
+    <div class="classic-lives-container" id="lives">
+      <span class="classic-x" data-index="0">X</span>
+      <span class="classic-x" data-index="1">X</span>
+      <span class="classic-x" data-index="2">X</span>
+    </div>
+
+    <div class="status">
+      <div class="status-row">
+        <button id="soundBtn" class="icon-btn" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24"><path class="fill" d="M4 9v6h4l5 4V5L8 9H4z"></path><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7"></path><line class="slash" x1="3" y1="3" x2="21" y2="21"></line></svg>
+        </button>
+        <button id="pauseBtn" class="pill"><span class="pause-glyph"><i></i><i></i></span><span class="pl">Pause</span></button>
+      </div>
+      <div class="mult">
+        <div class="mult-top"><span class="mult-lbl">Score Multiplier</span><span id="multVal" class="mult-val">×1</span></div>
+        <div class="mult-bar"><div id="multFill" class="mult-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fps"><div class="fps-lbl">FPS</div><div id="fps" class="fps-val">60</div></div>
+
+  <div id="startScreen" class="overlay">
+    <div class="card">
+      <div class="title gold">FRUIT<br>SLICER</div>
+      <div class="subtitle">Move your finger across the fruit to slice it. Rack up combos, dodge the bombs.</div>
+      <button id="playBtn" class="play-btn">READY?</button>
+      <div class="hint">Miss 3 fruit or hit a bomb and it's over</div>
+      <button id="camBtn" class="ghost-btn">Use hand tracking (camera)</button>
+    </div>
+  </div>
+
+  <div id="overScreen" class="overlay hidden">
+    <div class="card">
+      <div class="title gold">GAME OVER</div>
+      <div class="final"><div>Score</div><div id="finalScore" class="gold num big">0</div></div>
+      <div class="final-best">Best <span id="finalBest">0</span></div>
+      <button id="againBtn" class="play-btn">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="overlay hidden">
+    <div class="card small">
+      <div class="title gold">PAUSED</div>
+      <button id="resumeBtn" class="play-btn">RESUME</button>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="wood.js"></script>
+<script src="fruits.js"></script>
+<script src="effects.js"></script>
+<script src="blade.js"></script>
+<script src="input.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
