@@ -19,9 +19,12 @@ class InputManager {
         this.canvasWidth = canvasWidth;
         this.canvasHeight = canvasHeight;
         
-        // Mouse Listeners
+        // Mouse Listeners — hover-to-slice (no click required on desktop)
+        this.stageEl.addEventListener("mouseenter", (e) => this.handleMouseEnter(e));
+        this.stageEl.addEventListener("mousemove", (e) => this.handleMouseMove(e));
+        this.stageEl.addEventListener("mouseleave", () => this.handleMouseLeave());
+        // Keep legacy mousedown/up for fallback
         this.stageEl.addEventListener("mousedown", (e) => this.handleMouseDown(e));
-        window.addEventListener("mousemove", (e) => this.handleMouseMove(e));
         window.addEventListener("mouseup", () => this.handleMouseUp());
         
         // Touch Listeners
@@ -38,6 +41,18 @@ class InputManager {
         return { x, y };
     }
     
+    handleMouseEnter(e) {
+        if (this.useCamera) return;
+        this.isDown = true;
+        this.pointer = this.getGameCoordinates(e.clientX, e.clientY);
+    }
+    
+    handleMouseLeave() {
+        if (this.useCamera) return;
+        this.isDown = false;
+        this.pointer = null;
+    }
+    
     handleMouseDown(e) {
         if (this.useCamera) return;
         this.isDown = true;
@@ -45,14 +60,14 @@ class InputManager {
     }
     
     handleMouseMove(e) {
-        if (this.useCamera || !this.isDown) return;
+        if (this.useCamera) return;
+        // Always track mouse position on canvas (no click needed)
         this.pointer = this.getGameCoordinates(e.clientX, e.clientY);
+        this.isDown = true;
     }
     
     handleMouseUp() {
-        if (this.useCamera) return;
-        this.isDown = false;
-        this.pointer = null;
+        // No-op in hover mode — mouse stays active while on canvas
     }
     
     handleTouchStart(e) {

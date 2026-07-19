@@ -52,19 +52,17 @@ class Game {
         this.bgMusic.loop = true;
         this.bgMusic.volume = 0.3;
         
-        // Change the ghost button to clearly state it is a fallback control method
-        document.getElementById("camBtn").innerText = "Play with Mouse/Touch instead";
-        
-        // Wire UI buttons to default to camera hand gestures
         document.getElementById("playBtn").addEventListener("click", () => this.startWithCamera());
         document.getElementById("againBtn").addEventListener("click", () => this.startWithCamera());
+        document.getElementById("menuBtn").addEventListener("click", () => this.goToMenu());
         document.getElementById("pauseBtn").addEventListener("click", () => this.togglePause());
         document.getElementById("resumeBtn").addEventListener("click", () => this.togglePause());
         document.getElementById("soundBtn").addEventListener("click", () => this.toggleSound());
         
-        // Camera bypass button (play with mouse/touch instead)
+        // Camera bypass button — play with mouse/hover instead
         document.getElementById("camBtn").addEventListener("click", () => {
             this.input.disableCamera();
+            document.getElementById("modeText").innerText = "Mouse Mode — hover to slice";
             this.startGame();
         });
         
@@ -116,18 +114,25 @@ class Game {
     updateLivesHUD() {
         let container = document.getElementById("lives");
         if (!container) return;
-        let xElements = container.querySelectorAll(".classic-x");
-        xElements.forEach((el, index) => {
+        let heartEls = container.querySelectorAll(".life-heart");
+        heartEls.forEach((el, index) => {
             const isLost = index >= this.lives;
             if (isLost) {
                 if (!el.classList.contains("lost")) {
-                    el.classList.add("lost");
+                    // Trigger pop animation then lock to lost state
+                    el.classList.remove("losing");
+                    void el.offsetWidth; // reflow to restart animation
+                    el.classList.add("losing");
+                    el.addEventListener("animationend", () => {
+                        el.classList.remove("losing");
+                        el.classList.add("lost");
+                    }, { once: true });
                     if (this.state === "PLAYING") {
                         this.effects.triggerShake();
                     }
                 }
             } else {
-                el.classList.remove("lost");
+                el.classList.remove("lost", "losing");
             }
         });
     }
@@ -173,6 +178,14 @@ class Game {
         document.getElementById("score").innerText = "0";
         this.updateLivesHUD();
         this.updateMultiplierHUD();
+        
+        // Update mode badge
+        const modeTextEl = document.getElementById("modeText");
+        if (modeTextEl) {
+            modeTextEl.innerText = this.input.useCamera
+                ? "Hand Tracking Active — wave to slice"
+                : "Mouse Mode — hover to slice";
+        }
         
         document.getElementById("startScreen").classList.add("hidden");
         document.getElementById("overScreen").classList.add("hidden");
@@ -226,14 +239,28 @@ class Game {
         document.getElementById("finalScore").innerText = this.score;
         document.getElementById("game").classList.remove("playing");
         
+        const newRecordEl = document.getElementById("newRecord");
         if (this.score > this.best) {
             this.best = this.score;
             localStorage.setItem("fruit_slicer_best", this.best);
             document.getElementById("best").innerText = this.best;
-            this.showToast("NEW HIGH SCORE!");
+            if (newRecordEl) newRecordEl.classList.add("show");
+        } else {
+            if (newRecordEl) newRecordEl.classList.remove("show");
         }
         document.getElementById("finalBest").innerText = this.best;
         this.bgMusic.pause();
+    }
+    
+    goToMenu() {
+        this.state = "START";
+        document.getElementById("overScreen").classList.add("hidden");
+        document.getElementById("startScreen").classList.remove("hidden");
+        document.getElementById("game").classList.remove("playing");
+        this.bgMusic.pause();
+        // Reset the newRecord badge
+        const newRecordEl = document.getElementById("newRecord");
+        if (newRecordEl) newRecordEl.classList.remove("show");
     }
     
     spawnObjects() {
