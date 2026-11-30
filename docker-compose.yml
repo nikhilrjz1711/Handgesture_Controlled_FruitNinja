@@ -1,0 +1,15 @@
+services:
+  fruit-ninja-web:
+    build: .
+    image: fruit-ninja-web:latest
+    ports:
+      # Localhost only. Browsers allow webcam access on http://localhost without TLS.
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+    healthcheck:
+      # 127.0.0.1 rather than localhost, which may resolve to ::1 inside the container
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

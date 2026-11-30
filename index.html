@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Fruit Slicer</title>
+  <link rel="icon" type="image/png" href="/game_assets/fruits/fruit_04.png">
+  <!-- Bundled MediaPipe UMD scripts, served from public/ (no CDN) -->
+  <script src="/mediapipe/camera_utils.js" vite-ignore></script>
+  <script src="/mediapipe/hands.js" vite-ignore></script>
+</head>
+<body>
+  <div id="game">
+    <canvas id="stage"></canvas>
+    <video id="cam" autoplay playsinline muted></video>
+    <div id="vignette"></div>
+    <div id="flash"></div>
+
+    <div id="hud">
+      <div class="classic-score-badge">
+        <div class="classic-score-container">
+          <img class="classic-score-icon" src="/game_assets/fruits/fruit_04.png" alt="">
+          <span id="score" class="classic-score-num">0</span>
+        </div>
+        <div class="classic-best-container">BEST: <span id="best">0</span></div>
+      </div>
+
+      <div class="classic-lives-container" id="lives" role="img" aria-label="Lives: 3">
+        <span class="classic-x">X</span>
+        <span class="classic-x">X</span>
+        <span class="classic-x">X</span>
+      </div>
+
+      <div class="status">
+        <div class="status-row">
+          <button id="soundBtn" class="icon-btn" aria-label="Mute sound" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg>
+          </button>
+          <button id="pauseBtn" class="pill"><span class="pause-glyph" aria-hidden="true"><i></i><i></i></span><span id="pauseLabel">Pause</span></button>
+        </div>
+        <div class="mult">
+          <div class="mult-top"><span class="mult-lbl">Score Multiplier</span><span id="multVal" class="mult-val">×1</span></div>
+          <div class="mult-bar"><div id="multFill" class="mult-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fps"><div class="fps-lbl">FPS</div><div id="fps" class="fps-val">60</div></div>
+
+    <div id="mode-badge"><span id="modeText">Choose how to play</span></div>
+
+    <div id="startScreen" class="overlay">
+      <div class="card">
+        <div class="title gold">FRUIT<br>SLICER</div>
+        <div class="subtitle">Move your finger across the fruit to slice it. Rack up combos, dodge the bombs.</div>
+        <button id="playBtn" class="play-btn">READY?</button>
+        <div class="hint">Miss 3 fruit or hit a bomb and it's over</div>
+        <button id="camBtn" class="ghost-btn">Play with mouse / touch (no camera)</button>
+      </div>
+    </div>
+
+    <div id="overScreen" class="overlay hidden">
+      <div class="card">
+        <div class="title gold">GAME OVER</div>
+        <div id="newRecord" class="new-record">NEW RECORD!</div>
+        <div class="final"><div>Score</div><div id="finalScore" class="gold num big">0</div></div>
+        <div class="final-best">Best <span id="finalBest">0</span></div>
+        <button id="againBtn" class="play-btn">PLAY AGAIN</button>
+        <button id="menuBtn" class="ghost-btn">MENU</button>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="overlay hidden">
+      <div class="card small">
+        <div class="title gold">PAUSED</div>
+        <button id="resumeBtn" class="play-btn">RESUME</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

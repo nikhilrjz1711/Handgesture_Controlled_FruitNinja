@@ -1,0 +1,19 @@
+# Patterns are relative to the repository root; **/ matches at any depth
+.git
+**/node_modules
+.venv
+**/__pycache__
+**/*.py
+dist
+
+# Python desktop version
+game/
+gestures/
+utils/
+
+# Not needed for the web build (runtime assets are already in public/)
+scratch/
+34 v6.1 Fruits 1024x1024
+game_assets/
+libs/
+legacy/
